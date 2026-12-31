@@ -1,0 +1,15 @@
+# data & secrets
+/data/
+.env
+# python
+.venv/
+__pycache__/
+.pytest_cache/
+# node
+node_modules/
+dist/
+# model weights are downloaded, never committed
+*.ckpt
+*.pth
+*.onnx
+/.run/

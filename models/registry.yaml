@@ -1,0 +1,141 @@
+# TonicBridge model registry — the licence gate.
+# A worker may only load a checkpoint listed here. Three licences are tracked separately: code, weights, training data.
+#
+# status:
+#   allowed    — cleared for the product (commercial use OK)
+#   dev_only   — free to use in development/benchmarking; NOT cleared to ship (needs permission or retraining)
+#   benchmark  — comparison only; never loaded by the product pipeline
+#   blocked    — never load
+#
+# sha256: fill in after the first verified download; once set, the file is checked on every load.
+# Facts below verified 2026-12-28 — re-check before any release.
+
+models:
+  - id: kim-melband-roformer-vocals
+    stage: separate
+    name: Mel-Band RoFormer vocals (Kimberley Jensen) — vocals / instrumental
+    source: https://huggingface.co/KimberleyJSN/melbandroformer (revision ac9b0614ab3cd7f77219e18ba494dfd93956c348, file MelBandRoformer.ckpt)
+    filename: vocals_mel_band_roformer.ckpt   # same weights, as named by python-audio-separator
+    runner: audio-separator
+    stems: {vocals: vocals, other: instrumental, instrumental: instrumental}  # single-target model: audio-separator may name the residual either way
+    params: {overlap: 1}   # model default. T500, chunked: ~2.0 min per audio minute (12.4-min song in 25 min)
+    sha256: 87201f4d31afb5bc79993230fc49446918425574db48c01c405e44f365c7559e
+    status: allowed
+    licence: {code: MIT (python-audio-separator; Kim's own repo has no licence and is not used), weights: MIT (HF model card), data: not stated}
+    notes: Route model for stage 2. Vocals SDR 12.6. sha256 is the HF LFS hash of MelBandRoformer.ckpt.
+
+  - id: viperx-melband-roformer-vocals
+    stage: separate
+    name: Mel-Band RoFormer vocals (viperx, ep 3005, SDR 11.436)
+    source: https://github.com/TRvlvr/model_repo/releases/download/all_public_uvr_models/model_mel_band_roformer_ep_3005_sdr_11.4360.ckpt
+    filename: model_mel_band_roformer_ep_3005_sdr_11.4360.ckpt
+    runner: audio-separator
+    stems: {vocals: vocals, instrumental: instrumental}
+    sha256: null
+    status: dev_only
+    licence: {code: MIT (python-audio-separator), weights: none stated, data: not stated}
+    notes: Was mislabelled as Kim's model in v1 of the registry. Kept as an alternative only.
+
+  - id: aufr33-viperx-karaoke-melroformer
+    stage: lead_backing
+    name: Mel-Band RoFormer karaoke (aufr33/viperx) — lead / backing
+    source: https://huggingface.co/jarredou/aufr33-viperx-karaoke-melroformer-model
+    filename: mel_band_roformer_karaoke_aufr33_viperx_sdr_10.1956.ckpt
+    runner: audio-separator
+    # Fed the vocals stem: the model's "vocals" is the lead, its "instrumental" is everything else = the backing stack.
+    stems: {vocals: lead, instrumental: backing}
+    # overlap = model windows per position: compute grows linearly with it (model default 4).
+    # "best" quality uses overlap, "fast" uses fast_overlap (no crossfade between the model's 8 s windows).
+    params: {overlap: 2, fast_overlap: 1}
+    sha256: 1de20d459332fe8869aeb01327a31df0032262706e1365114e852dc271779813  # as served by python-audio-separator, 2026-12-28
+    status: dev_only
+    licence: {code: MIT (MSST), weights: none stated, data: unverified}
+    notes: Best free lead/backing split for development. Commercial route = becruily karaoke (licence on request) or own MSST model.
+
+  - id: mvsep-mega53
+    stage: lead_backing
+    name: MVSEP Mega53 BS-RoFormer (lead-vocal / back-vocal stems)
+    source: https://huggingface.co/oulianov/mvsep_mega_53
+    filename: mvsep_mega_model_bs_roformer_53_stems_v1.ckpt
+    runner: msst
+    sha256: null
+    status: dev_only
+    licence: {code: MIT (MSST), weights: none stated, data: unverified}
+    notes: Alternative lead/backing splitter (~1.37 GB).
+
+  - id: sepacap
+    stage: harmonies
+    name: SepACap — a cappella separation (lead, S, A, T, B, vocal percussion)
+    source: https://huggingface.co/Tino3141/sepacap
+    filename: SepACap.pth
+    config: modelMusicSep.yaml
+    runner: sepacap
+    stems: {}   # 7 unordered outputs: parts are identified by pitch (see harmony.py)
+    # window/hop in seconds at 24 kHz: 4 s is the training length (and fits a 2 GB GPU); 1 s overlap
+    # is used to keep each voice in the same output across windows.
+    params: {revision: 15aa140133f29e4358900f8ab0f3a3732c450fc5, config_sha256: 08f465f9c10f9fbf3e5c04fd341a8e713f634051d7c8d59c1bd9433e76ac34b7, window_s: 4, hop_s: 3}
+    sha256: 423b2c7225dfe7b14e7370a651959c09aaa3301f60483b5548686341b2eacc43
+    status: dev_only
+    licence: {code: Apache-2.0 (SepReformer, reconstructed in tonicbridge/vendor/sepreformer; the SepACap training repo is offline), weights: MIT (HF model card), data: jaCappella — non-commercial; commercial use is a paid licence}
+    notes: >
+      Best free S/A/T/B model (SDRi S 13.1, A 14.6, T 17.0, B 23.2, lead 13.0 on jaCappella; arXiv 2509.26580).
+      Checkpoint is a pickle: loaded with torch.load(weights_only=True), so no pickled code can run. Architecture
+      reconstructed from the checkpoint (strict load) — SNAKE activations, learned up-sampling. Trained on Japanese
+      a cappella, one singer per part: expect lower quality on gospel BGV stems. The lowest part is labelled bass
+      in choir mode and baritone in backing mode.
+      Ask ETH authors + jaCappella about commercial use.
+
+  - id: dptnet-jacappella
+    stage: harmonies
+    name: DPTNet jaCappella VES 48k
+    source: https://huggingface.co/jaCappella/DPTNet_jaCappella_VES_48k
+    filename: null
+    runner: asteroid
+    sha256: null
+    status: benchmark
+    licence: {code: unverified, weights: CC BY-NC 4.0, data: jaCappella — non-commercial}
+    notes: Older baseline, weaker than SepACap on every part. Benchmark only.
+
+  - id: scnet-masked-choir
+    stage: harmonies
+    name: SCNet masked choir (rbustos89/scnetmskedchoir)
+    source: https://huggingface.co/rbustos89/scnetmskedchoir
+    filename: model_scnet_masked_ep_14_sdr_6.9052.ckpt
+    runner: msst
+    sha256: null
+    status: blocked
+    licence: {code: MIT (MSST), weights: none stated, data: not stated}
+    notes: Lowest quality and no stated licence.
+
+  - id: demucs
+    stage: separate
+    name: Demucs (htdemucs)
+    source: https://github.com/facebookresearch/demucs
+    filename: null
+    runner: demucs
+    sha256: null
+    status: benchmark
+    licence: {code: MIT, weights: reported research-only, data: unverified}
+    notes: Benchmark only.
+
+  - id: basic-pitch
+    stage: transcribe
+    name: Basic Pitch (Spotify)
+    source: https://github.com/spotify/basic-pitch
+    filename: null
+    runner: basic-pitch
+    sha256: null
+    status: allowed
+    licence: {code: Apache-2.0, weights: Apache-2.0, data: unverified}
+    notes: Polyphonic transcription; also the multi-pitch input for the voice-assignment cross-check.
+
+  - id: torchcrepe
+    stage: transcribe
+    name: CREPE (torchcrepe)
+    source: https://github.com/maxrmorrison/torchcrepe
+    filename: null
+    runner: torchcrepe
+    sha256: null
+    status: allowed
+    licence: {code: MIT, weights: MIT, data: unverified}
+    notes: Monophonic f0 per separated part.
